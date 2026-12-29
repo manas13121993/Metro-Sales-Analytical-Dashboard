@@ -1,0 +1,127 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metro Sales Analytical Dashboard</title><style>
+:root{--ink:#14213d;--bg:#f3f6f9;--card:#fff;--line:#d5dde7;--d:#2457c5;--s:#e08a00;--v:#0f8a5f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:18px 24px;border-bottom:6px solid var(--s)}h1{margin:0;font-size:30px;font-weight:800}
+main{max-width:1400px;margin:auto;padding:16px}h2{font-size:18px;margin:0 0 10px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}label{font-weight:600;font-size:13px}
+select,button{width:100%;padding:7px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink);font:inherit}
+button{cursor:pointer;font-weight:600;align-self:end}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
+.k div{background:var(--card);border-top:5px solid var(--c);border-radius:8px;padding:12px 16px}.k b{display:block;font-size:26px}
+.route{display:flex;overflow-x:auto}.stop{flex:1;min-width:145px;text-align:center;position:relative;padding-top:30px}
+.stop:before{content:"";position:absolute;top:9px;left:0;right:0;height:6px;background:var(--d)}
+.stop:after{content:"";position:absolute;top:2px;left:calc(50% - 10px);width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid var(--ink)}
+.stop b{display:block;font-size:19px}
+.chart{display:flex;gap:14px;overflow-x:auto;align-items:flex-end;height:270px}.g{min-width:80px;flex:1;text-align:center;font-size:12px}
+.bars{display:flex;gap:3px;height:215px;align-items:flex-end;justify-content:center}.bars i{width:20px;position:relative;font-style:normal}
+.bars span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px}
+.key{display:inline-block;width:11px;height:11px;margin:0 5px 0 14px}
+.t{overflow:auto;max-height:420px}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{position:sticky;top:0;background:#e6ecf4}
+.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#f8fafc}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 14px}@media(max-width:450px){.two{display:block}h1{font-size:22px}}
+.pies{display:flex;gap:18px;flex-wrap:wrap;align-items:center}.pie{width:190px;height:190px;border-radius:50%;flex:none}
+.donut{-webkit-mask:radial-gradient(circle,#0000 54%,#000 55%);mask:radial-gradient(circle,#0000 54%,#000 55%)}
+.leg{flex:1;min-width:190px;font-size:13px}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px}
+.hb{display:grid;grid-template-columns:minmax(90px,34%) 1fr 80px;gap:8px;align-items:center;margin:5px 0;font-size:13px}.hb u{display:block;height:16px;background:var(--d);text-decoration:none}
+.hb span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}input{width:100%;padding:6px;border:1px solid var(--line);border-radius:5px;font:inherit}
+[hidden]{display:none!important}#start{max-width:620px;margin:40px auto;text-align:center}
+</style></head><body><header><h1>Metro Sales Analytical Dashboard</h1></header><section id="start" hidden><h2>Upload your Metro Tracker to begin</h2><p>Choose the .xlsx file. It is read in your browser and is not sent anywhere.</p><input type="file" id="file" accept=".xlsx"><p id="msg" role="alert"></p></section>
+<main id="dash" hidden>
+<section class="f" id="filters"></section><div class="k" id="kpi"></div>
+<section><h2>Current status of sales orders</h2><div class="route" id="route"></div></section>
+<section><h2>Demand, supply and sales by period (column chart)</h2>
+<p><i class="key" style="background:var(--d)"></i>Demand<i class="key" style="background:var(--s)"></i>Supply<i class="key" style="background:var(--v)"></i>Sales</p>
+<div class="chart" id="chart"></div><div class="t" id="period"></div></section>
+<div class="two"><section><h2>Item share of demand (pie chart)</h2><div class="" id="pie"></div></section><section><h2>Order status (donut chart)</h2><div class="" id="don1"></div></section><section><h2>Customer demand (bar chart)</h2><div class="" id="cbar"></div></section><section><h2>Current ownership (donut chart)</h2><div class="" id="don2"></div></section></div><section><h2>Top 15 models (bar chart)</h2><div class="" id="mbar"></div></section><section><h2>Itemwise summary</h2><div class="t" id="items"></div></section><div class="two"><section><h2>Current ownership</h2><div class="t" id="own"></div></section><section><h2>Customer summary</h2><div class="t" id="cus"></div></section></div><section><h2>Sales order detail</h2><div class="t" id="det"></div></section><p>All periods use the demand (request) date, so supply and sales show progress against demand due in that period. Weeks are ISO weeks (Monday start). Sales are lines marked billed. Cancelled lines are left out of totals.</p>
+</main><script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>
+let D=/*DATA*/[],$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>n.toLocaleString("en-IN",{maximumFractionDigits:2});
+const M="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const mon=s=>M[+s.slice(5,7)-1]+" "+s.slice(0,4);
+const F=[["cust","Customer"],["so","Sales order number"],["item","Item"],["model","Model"],["status","Status"]];
+const uniq=a=>[...new Set(a)].sort();
+const opt=(v,t=v)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+const sel=(id,l,o)=>`<label>${l}<select id="${id}">${o}</select></label>`;
+function week(s){const d=new Date(s+"T00:00:00Z"),n=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-n+3);const y=d.getUTCFullYear();return[y,1+Math.floor((d-Date.UTC(y,0,1))/6048e5)]}
+function bucket(s,g){const y=s.slice(0,4),m=+s.slice(5,7);
+ if(g=="Day")return[s,s.slice(8)+" "+mon(s)];
+ if(g=="Week"){const[wy,w]=week(s),k=wy+"-W"+String(w).padStart(2,"0");return[k,"Week "+w+", "+wy]}
+ if(g=="Month")return[s.slice(0,7),mon(s)];
+ if(g=="Quarter"){const q=Math.ceil(m/3);return[y+"Q"+q,`Q${q} ${y} (${M[q*3-3]}-${M[q*3-1]})`]}
+ if(g=="Half year"){const n=m<7?1:2;return[y+"H"+n,`H${n} ${y} (${n==1?"Jan-Jun":"Jul-Dec"})`]}
+ return[y,y]}
+let dates=[];
+function picker(){const g=$("gran").value;
+ if(g=="Day"||g=="Week"){$("pickbox").innerHTML=`<label><span id="wk">${g=="Day"?"Pick a date":"Pick any date in the week"}</span><input type="date" id="pick" min="${dates[0]||""}" max="${dates.at(-1)||""}"></label>`;return}
+ const o=new Map(dates.map(s=>bucket(s,g)));
+ $("pickbox").innerHTML=sel("pick",g=="Month"?"Month of year":g,opt("","All")+[...o].map(([k,l])=>opt(k,l)).join(""))}
+const sum=(a,k)=>a.reduce((t,r)=>t+r[k],0);
+const table=(id,head,rows)=>$(id).innerHTML=rows.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>typeof c=="number"?`<td class="n">${fmt(c)}</td>`:`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"<p>No lines match. Clear a filter to see data.</p>";
+const C=["#2457c5","#e08a00","#0f8a5f","#b23a48","#6b4fa1","#00869c","#7a7a2a","#667085"];
+const by=(a,k,m)=>uniq(a.map(r=>r[k])).map(v=>[v,sum(a.filter(r=>r[k]==v),m)]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]);
+const show=(v,m)=>m=="lacs"?"₹ "+fmt(v)+" L":fmt(v)+" sets";
+function pie(id,d,m,donut){const t=d.reduce((s,x)=>s+x[1],0);let at=0;
+ const stops=d.map((x,i)=>{const from=at;at+=x[1]/t*100;return`${C[i%8]} ${from}% ${at}%`});
+ $(id).innerHTML=t?`<div class="pies"><div class="pie${donut?" donut":""}" style="background:conic-gradient(${stops})"></div><div class="leg">${d.map((x,i)=>`<div><i style="background:${C[i%8]}"></i>${esc(x[0])}: <b>${show(x[1],m)}</b> (${(x[1]/t*100).toFixed(1)}%)</div>`).join("")}${donut?`<p>Total <b>${show(t,m)}</b></p>`:""}</div></div>`:"<p>No data for this selection.</p>"}
+function bars(id,d,m){const max=d[0]?.[1];$(id).innerHTML=d.map(([n,v])=>`<div class="hb"><span title="${esc(n)}">${esc(n)}</span><div><u style="width:${v/max*100}%"></u></div><b class="n">${show(v,m)}</b></div>`).join("")||"<p>No data for this selection.</p>"}
+function draw(){
+ const g=$("gran").value,pick=$("pick").value,m=$("metric").value,other=m=="lacs"?"qty":"lacs";
+ const key=pick&&(g=="Day"||g=="Week")?bucket(pick,g)[0]:pick;
+ if(g=="Week")$("wk").textContent=pick?bucket(pick,g)[1]:"Pick any date in the week";
+ const cur=D.filter(r=>F.every(([k])=>!$(k).value||r[k]==$(k).value)&&(!key||(r.rd&&bucket(r.rd,g)[0]==key)));
+ const dem=cur.filter(r=>r.status!="Cancelled"),sup=dem.filter(r=>r.sd),sal=dem.filter(r=>r.bd);
+ $("kpi").innerHTML=[["Demand",dem,"--d"],["Supply",sup,"--s"],["Sales (billed)",sal,"--v"],["Open orders",dem.filter(r=>r.status!="Billed"),"--ink"]]
+ .map(([n,a,c])=>`<div style="--c:var(${c})">${n}<b>${show(sum(a,m),m)}</b>${show(sum(a,other),other)}, ${new Set(a.map(r=>r.so)).size} orders</div>`).join("");
+ $("route").innerHTML=["Pending clearance","Mfg cleared","Scheduled","Inspection","Billed","Cancelled"].map(s=>{const a=cur.filter(r=>r.status==s);return`<div class="stop">${s}<b>${show(sum(a,m),m)}</b>${a.length} lines</div>`}).join("");
+ const tg=!key?g:({Day:"Day",Week:"Day",Month:"Week"})[g]||"Month",P={};
+ [dem,sup,sal].forEach((a,i)=>a.forEach(r=>{if(!r.rd)return;const[k,l]=bucket(r.rd,tg);P[k]??={l,lacs:[0,0,0],qty:[0,0,0]};P[k].lacs[i]+=r.lacs;P[k].qty[i]+=r.qty}));
+ const ks=Object.keys(P).sort(),max=Math.max(1,...ks.flatMap(k=>P[k][m]));
+ $("chart").innerHTML=ks.map(k=>`<div class="g"><div class="bars">${P[k][m].map((v,i)=>`<i style="height:${v/max*92}%;background:var(--${"dsv"[i]})" title="${show(v,m)}">${v?`<span>${Math.round(v)}</span>`:""}</i>`).join("")}</div>${P[k].l}</div>`).join("")||"<p>No data for this selection.</p>";
+ table("period",["Period",...["Demand","Supply","Sales"].map(n=>n+(m=="lacs"?" ₹L":" sets"))],ks.map(k=>[P[k].l,...P[k][m]]));
+ pie("pie",by(dem,"item",m),m);pie("don1",by(dem,"status",m),m,1);pie("don2",by(dem,"owner",m),m,1);
+ bars("cbar",by(dem,"cust",m),m);bars("mbar",by(dem,"model",m).slice(0,15),m);
+ const unit=m=="lacs"?"₹L":"sets";
+ table("items",["Item","Model","Demand "+unit,"Supply "+unit,"Sales "+unit],uniq(dem.map(r=>r.item+"|"+r.model)).map(v=>{const f=a=>sum(a.filter(r=>r.item+"|"+r.model==v),m);return[...v.split("|"),f(dem),f(sup),f(sal)]}));
+ const group=(id,k,name)=>table(id,[name,"Lines","Sets","₹ lacs"],by(dem,k,"qty").map(([v])=>{const a=dem.filter(r=>r[k]==v);return[v,a.length,sum(a,"qty"),sum(a,"lacs")]}));
+ group("own","owner","Owner");group("cus","cust","Customer");
+ table("det",["SO number","Customer","Item","Model","Sets","₹ lacs","Demand date","Supply date","Status","Owner","Remarks"],cur.map(r=>[r.so,r.cust,r.item,r.model,r.qty,r.lacs,r.rd,r.sd,r.status,r.owner,r.remark]));
+}
+$("filters").onchange=e=>{if(e.target.id=="gran")picker();draw()};
+function start(){$("start").hidden=true;$("dash").hidden=false;dates=D.map(r=>r.rd).filter(Boolean).sort();
+$("filters").innerHTML=F.map(([k,l])=>sel(k,l,opt("","All")+uniq(D.map(r=>r[k])).map(v=>opt(v)).join(""))).join("")
++sel("gran","Period",["Day","Week","Month","Quarter","Half year","Year"].map(v=>opt(v)).join(""))+'<span id="pickbox"></span>'
++sel("metric","Chart shows",opt("lacs","Value (₹ lacs)")+opt("qty","Quantity (sets)"))+'<button id="reset">Clear filters</button>';
+$("reset").onclick=()=>{F.forEach(f=>$(f[0]).value="");picker();draw()};
+picker();draw()}
+// Same business rules as backend.py
+const OWNERS={"Pending clearance":"Sales / Customer","Mfg cleared":"Demand planning (Sukhdev)","Scheduled":"Factory / Supply","Inspection":"Inspection & ITR (Satish / Deepak)","Billed":"Closed","Cancelled":"Closed"};
+const text=v=>v==null?"":String(v).trim();
+const date=v=>{if(!(v instanceof Date))return"";const d=new Date(+v+432e5),y=d.getFullYear();return y>2015&&y<2040?[y,d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-"):""};
+const monthDate=v=>{if(date(v))return date(v);const i=M.findIndex(m=>m.toLowerCase()==text(v).slice(0,3).toLowerCase());return i<0?"":`2026-${String(i+1).padStart(2,"0")}-01`};
+const custName=v=>{const s=text(v),f=["Savex","Siemens","Ingram Micro","Alstom"].find(n=>s.toLowerCase().includes(n.split(" ")[0].toLowerCase()));return f||s||"Unknown"};
+function parse(rows){
+ const at=rows.slice(0,10).findIndex(r=>r.map(text).includes("SO"));
+ if(at<0)throw Error("No header row with an SO column in the first 10 rows.");
+ const head=rows[at].map(text),missing=["Customer","ITEM","Model","Qty/set","In Lacs","Request Date"].filter(c=>!head.includes(c));
+ if(missing.length)throw Error("Missing columns: "+missing.join(", "));
+ return rows.slice(at+1).flatMap(r=>{const g=c=>r[head.indexOf(c)],so=text(g("SO"));if(!so)return[];
+  const flags=["Billing Date","MFG Clr Date","PD","Demand Mth"].map(c=>text(g(c))).join(" ").toLowerCase();
+  const billed=[g("Billing Date"),g("UPS Insp Status")].some(v=>text(v).toLowerCase()=="billed");
+  const insp=["UPS Insp Status","Batt Insp Status"].some(c=>["Completed","In Progress"].includes(text(g(c)))),pd=date(g("PD"));
+  const status=flags.includes("cancel")?"Cancelled":billed?"Billed":insp?"Inspection":pd?"Scheduled":date(g("MFG Clr Date"))?"Mfg cleared":"Pending clearance";
+  const rd=date(g("Request Date")),num=c=>Math.round((Number(g(c))||0)*100)/100;
+  return[{so,cust:custName(g("Customer")),item:text(g("ITEM")).toUpperCase()||"OTHER",model:text(g("Model")).split(/\s+/).join(" ").replace(/^[ ,]+|[ ,]+$/g,""),line:text(g("Line")),
+   qty:num("Qty/set"),lacs:num("In Lacs"),od:date(g("SO DATE")),rd,sd:status=="Cancelled"?"":pd||monthDate(g("Demand Mth")),
+   bd:billed?pd||monthDate(g("Demand Mth"))||date(g("MFG Clr Date"))||rd:"",status,owner:text(g("Res"))||OWNERS[status],remark:text(g("Remarks"))||text(g("Requirement"))}]})}
+$("file").onchange=async e=>{try{
+ const wb=XLSX.read(await e.target.files[0].arrayBuffer(),{cellDates:true});
+ D=parse(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null}));
+ if(!D.length)throw Error("No order lines found.");start()
+}catch(err){$("msg").textContent="Could not read this file. "+err.message}};
+if(D.length)start();else $("start").hidden=false;
+</script></body></html>
